@@ -1,5 +1,8 @@
 -- Read-only metadata/fingerprints for the three application backup schemas.
 -- Run within the exported backup snapshot (or the disposable restored database).
+-- Photo-era backups also capture docs/vehicle-photo-backup-metadata.sql in the SAME
+-- snapshot, privately. This generic catalog already includes vehicle_photos and its queue;
+-- the companion manifest covers managed Storage settings/policies and reference inventory.
 with tables as (
   select c.oid, n.nspname as schema, c.relname as name, c.relrowsecurity as rls,
     c.relforcerowsecurity as forced, pg_get_userbyid(c.relowner) as owner

@@ -1,9 +1,13 @@
 name: Quality and security
-on: [push, pull_request]
+on:
+  pull_request:
+  push:
+    branches: [main]
 permissions:
   contents: read
 jobs:
   database:
+    name: SQL isolation tests
     runs-on: ubuntu-latest
     timeout-minutes: 15
     services:
@@ -31,6 +35,8 @@ jobs:
         with:
           node-version: 24
           cache: npm
+      - name: Check every SQL test and migration is run
+        run: node scripts/check-sql-test-coverage.mjs
       - run: npm ci
       - name: Initialize disposable database and run owner isolation tests
         run: |
@@ -80,7 +86,21 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f supabase/migrations/202610140005_shop_discovery_administration.sql
           psql -v ON_ERROR_STOP=1 -f supabase/migrations/202610140006_shop_review_data_sharing.sql
           psql -v ON_ERROR_STOP=1 -f supabase/tests/shop_backend_integration.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/202610150001_vehicle_photos.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/tests/vehicle_photos.sql
+          SCSB_DISPOSABLE_DATABASE_TEST=true node scripts/test-vehicle-photo-concurrency.mjs
           SCSB_DISPOSABLE_DATABASE_TEST=true node scripts/test-shop-backend-integration-concurrency.mjs
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/202612020001_legacy_session_cutover.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/tests/legacy_session_cutover.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/202612020002_authorize_before_vehicle_lock.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/tests/shop_lock_authorization.sql
+          # Re-run the end-to-end shop suite against the replaced shop RPCs.
+          psql -v ON_ERROR_STOP=1 -f supabase/tests/shop_backend_integration.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/202612020003_column_insert_grants.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/tests/column_insert_grants.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/202612020004_storage_anon_read_guard.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/tests/storage_anon_guard.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/tests/rls_catalog.sql
   quality:
     runs-on: ubuntu-latest
     timeout-minutes: 15

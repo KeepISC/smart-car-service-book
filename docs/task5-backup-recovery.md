@@ -1,5 +1,13 @@
 # Task 5 application backup and recovery checkpoint
 
+For backups taken after vehicle-photo migration `202610150001`, additionally follow
+[the photo backup and recovery procedure](vehicle-photo-storage.md#backup-and-recovery).
+The generic application catalog includes `public.vehicle_photos` and
+`app_private.vehicle_photo_objects` automatically. Capture the companion
+[photo manifest](vehicle-photo-backup-metadata.sql) in the same snapshot and export
+the private bucket's binary objects separately. The historical recovery results below
+do not establish photo-object recovery; their archives predate photos.
+
 Status on 2026-10-13: **PASS for isolated application-data recovery and predecessor
 SQL equivalence. The archive captures the verified pre-Task-5 state.** Task 5
 migration `202610130001` was subsequently applied to the linked project after
