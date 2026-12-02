@@ -35,6 +35,8 @@ jobs:
         with:
           node-version: 24
           cache: npm
+      - name: Check every SQL test and migration is run
+        run: node scripts/check-sql-test-coverage.mjs
       - run: npm ci
       - name: Initialize disposable database and run owner isolation tests
         run: |
