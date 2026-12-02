@@ -1,6 +1,9 @@
 // @vitest-environment node
 import { beforeEach, expect, it, vi } from 'vitest'
-import { provisionIdentity } from './provisioning.mjs'
+import {
+  authenticatePhotoIdentity,
+  provisionIdentity,
+} from './provisioning.mjs'
 
 const owner = '00000000-0000-4000-8000-000000000001'
 const projectId = 'fictional-project'
@@ -154,4 +157,57 @@ it('repairs stale token claims only from current trusted user state and database
     identity.uid,
     expect.objectContaining({ app_owner_id: owner, role: 'authenticated' }),
   )
+})
+
+it('authenticates photos using revocation checks and the stable database mapping', async () => {
+  identity.role = 'authenticated'
+  identity.app_owner_id = owner
+  user.customClaims = { role: 'authenticated', app_owner_id: owner }
+  expect(await authenticatePhotoIdentity('fictional-token', context)).toEqual({
+    ownerId: owner,
+  })
+  expect(auth.verifyIdToken).toHaveBeenCalledWith('fictional-token', true)
+  expect(database.query).toHaveBeenCalledWith(
+    'select app_private.provision_firebase_owner($1, $2) as owner_id',
+    [identity.uid, projectId],
+  )
+  expect(auth.setCustomUserClaims).not.toHaveBeenCalled()
+})
+it.each([
+  { token: { app_owner_id: 'foreign-owner' } },
+  { token: { role: 'service_role' } },
+  { token: { app_owner_id: undefined } },
+  { live: { app_owner_id: 'foreign-owner' } },
+  { live: { role: undefined } },
+])(
+  'rejects conflicting or stale photo claims %j without repairing them',
+  async ({ token, live }) => {
+    Object.assign(
+      identity,
+      { role: 'authenticated', app_owner_id: owner },
+      token,
+    )
+    user.customClaims = { role: 'authenticated', app_owner_id: owner, ...live }
+    await expect(
+      authenticatePhotoIdentity('fictional-token', context),
+    ).rejects.toMatchObject({ status: 403 })
+    expect(auth.setCustomUserClaims).not.toHaveBeenCalled()
+  },
+)
+it.each([{ disabled: true }, { emailVerified: false }])(
+  'denies changed account state for photos %j',
+  async (change) => {
+    Object.assign(user, change)
+    await expect(
+      authenticatePhotoIdentity('fictional-token', context),
+    ).rejects.toMatchObject({ status: 401 })
+    expect(database.query).not.toHaveBeenCalled()
+  },
+)
+it('denies revoked photo tokens before mapping or Storage work', async () => {
+  auth.verifyIdToken.mockRejectedValue(new Error('revoked'))
+  await expect(
+    authenticatePhotoIdentity('fictional-token', context),
+  ).rejects.toMatchObject({ status: 401 })
+  expect(database.query).not.toHaveBeenCalled()
 })
