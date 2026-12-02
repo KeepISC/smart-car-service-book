@@ -98,6 +98,8 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f supabase/tests/shop_backend_integration.sql
           psql -v ON_ERROR_STOP=1 -f supabase/migrations/202612020003_column_insert_grants.sql
           psql -v ON_ERROR_STOP=1 -f supabase/tests/column_insert_grants.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/202612020004_storage_anon_read_guard.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/tests/storage_anon_guard.sql
           psql -v ON_ERROR_STOP=1 -f supabase/tests/rls_catalog.sql
   quality:
     runs-on: ubuntu-latest
