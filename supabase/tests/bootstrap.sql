@@ -51,3 +51,13 @@ create table storage.objects (
 alter table storage.objects enable row level security;
 alter table storage.buckets enable row level security;
 grant all on storage.objects, storage.buckets to anon, authenticated, service_role;
+-- Mirror Supabase's default API-role privileges on schema public, so a migration that
+-- forgets to REVOKE fails CI exactly as it would expose data on Supabase. Supabase runs
+-- the equivalent for the postgres (and supabase_admin) roles in its initial schema:
+-- https://github.com/supabase/postgres/blob/develop/migrations/db/init-scripts/00000000000000-initial-schema.sql
+-- Defaults apply to objects created by the role that runs this file, which must be the
+-- same role that applies the migrations (postgres in CI).
+grant usage on schema public to anon, authenticated, service_role;
+alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
+alter default privileges in schema public grant all on functions to anon, authenticated, service_role;
+alter default privileges in schema public grant all on sequences to anon, authenticated, service_role;

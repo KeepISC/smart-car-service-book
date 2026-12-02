@@ -92,6 +92,7 @@ jobs:
           SCSB_DISPOSABLE_DATABASE_TEST=true node scripts/test-shop-backend-integration-concurrency.mjs
           psql -v ON_ERROR_STOP=1 -f supabase/migrations/202612020001_legacy_session_cutover.sql
           psql -v ON_ERROR_STOP=1 -f supabase/tests/legacy_session_cutover.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/tests/rls_catalog.sql
   quality:
     runs-on: ubuntu-latest
     timeout-minutes: 15
