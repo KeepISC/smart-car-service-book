@@ -1,2 +1,6 @@
 # Preserve the exact bytes of the checksum-approved deployed migration.
 supabase/migrations/202610120002_service_history.sql -text
+
+# Keep SQL test files on LF so Windows checkouts do not show phantom diffs.
+supabase/tests/*.sql text eol=lf
+supabase/checks/*.sql text eol=lf
