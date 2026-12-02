@@ -2,12 +2,18 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { VehicleDetails } from './VehicleDetails'
+import { VehiclePhotoRequestError } from '../services/vehiclePhotos'
 
 const mocks = vi.hoisted(() => ({
   getVehicle: vi.fn(),
   updateVehicleMileage: vi.fn(),
   deleteVehicle: vi.fn(),
   loadVehicleMileageHistory: vi.fn(),
+  getVehiclePhoto: vi.fn(),
+}))
+vi.mock('../services/vehiclePhotos', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../services/vehiclePhotos')>()),
+  getVehiclePhoto: (...args: unknown[]) => mocks.getVehiclePhoto(...args),
 }))
 
 vi.mock('../services/vehicles', () => ({
@@ -29,6 +35,7 @@ vi.mock('../components/MaintenancePanel', () => ({
 beforeEach(() => {
   vi.clearAllMocks()
   mocks.loadVehicleMileageHistory.mockResolvedValue([])
+  mocks.getVehiclePhoto.mockResolvedValue(null)
   mocks.getVehicle.mockResolvedValue({
     id: 'fictional',
     type: 'car',
@@ -43,6 +50,42 @@ beforeEach(() => {
 })
 
 afterEach(() => vi.unstubAllEnvs())
+
+it('renders the photo panel in Overview when enabled and conceals details on denied photo access', async () => {
+  vi.stubEnv('VITE_VEHICLE_PHOTOS_ENABLED', 'true')
+  mocks.getVehiclePhoto.mockRejectedValueOnce(
+    new VehiclePhotoRequestError('forbidden'),
+  )
+  render(
+    <MemoryRouter initialEntries={['/vehicles/fictional']}>
+      <Routes>
+        <Route path="/vehicles/:id" element={<VehicleDetails />} />
+      </Routes>
+    </MemoryRouter>,
+  )
+  await screen.findByText(
+    'This vehicle is unavailable or you do not have access.',
+  )
+  expect(screen.queryByRole('heading', { name: 'Vehicle overview' })).toBeNull()
+  expect(screen.queryByRole('region', { name: 'Vehicle photo' })).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: /Try again/i }))
+  await screen.findByRole('region', { name: 'Vehicle photo' })
+  await screen.findByRole('button', { name: 'Add photo' })
+})
+it('keeps the original illustration and makes no photo calls when disabled', async () => {
+  vi.stubEnv('VITE_VEHICLE_PHOTOS_ENABLED', 'false')
+  render(
+    <MemoryRouter initialEntries={['/vehicles/fictional']}>
+      <Routes>
+        <Route path="/vehicles/:id" element={<VehicleDetails />} />
+      </Routes>
+    </MemoryRouter>,
+  )
+  await screen.findByRole('heading', { name: 'Vehicle overview' })
+  expect(screen.getByText('Your car')).toBeInTheDocument()
+  expect(screen.queryByRole('region', { name: 'Vehicle photo' })).toBeNull()
+  expect(mocks.getVehiclePhoto).not.toHaveBeenCalled()
+})
 
 it('removes open vehicle and mileage screens when ownership is lost and supports retry', async () => {
   render(

@@ -13,7 +13,11 @@ import { MaintenancePanel } from '../components/MaintenancePanel'
 import { MileageHistoryPanel } from '../components/MileageHistoryPanel'
 import { TransferOwnershipPanel } from '../components/TransferOwnershipPanel'
 import { RepairShopConnections } from '../components/RepairShopConnections'
-import { isServiceHistoryEnabled } from '../config/features'
+import {
+  isServiceHistoryEnabled,
+  isVehiclePhotosEnabled,
+} from '../config/features'
+import { VehiclePhotoPanel } from '../components/VehiclePhotoPanel'
 import { useMaintenanceRefresh } from '../hooks/useMaintenanceRefresh'
 const ServiceHistoryPanel = lazy(async () => ({
   default: (await import('../components/ServiceHistoryPanel'))
@@ -29,6 +33,7 @@ function VehicleDetailsView() {
   const [searchParams, setSearchParams] = useSearchParams()
   const maintenanceTab = searchParams.get('tab') === 'maintenance'
   const historyEnabled = isServiceHistoryEnabled()
+  const photosEnabled = isVehiclePhotosEnabled()
   const serviceHistoryTab =
     historyEnabled && searchParams.get('tab') === 'history'
   const [vehicle, setVehicle] = useState<Vehicle | null>(null)
@@ -45,6 +50,15 @@ function VehicleDetailsView() {
   const [transferOpen, setTransferOpen] = useState(false)
   const { revision, reload } = useMaintenanceRefresh()
   const generation = useRef(0)
+  function handlePhotoAccessLost() {
+    // Conceal private content immediately; an explicit retry rechecks vehicle access.
+    generation.current++
+    setVehicle(null)
+    setTransferOpen(false)
+    setConfirm(false)
+    setEditingMileage(false)
+    setError('This vehicle is unavailable or you do not have access.')
+  }
   useEffect(() => {
     let alive = true
     const request = ++generation.current
@@ -216,14 +230,22 @@ function VehicleDetailsView() {
           ) : (
             <>
               <div className="detail-grid">
-                <div className="detail-art">
-                  {vehicle.type === 'car' ? (
-                    <CarFront size={170} strokeWidth={0.8} />
-                  ) : (
-                    <Bike size={170} strokeWidth={0.8} />
-                  )}
-                  <span className="pill">Your {vehicle.type}</span>
-                </div>
+                {photosEnabled ? (
+                  <VehiclePhotoPanel
+                    key={vehicle.id}
+                    vehicle={vehicle}
+                    onAccessLost={handlePhotoAccessLost}
+                  />
+                ) : (
+                  <div className="detail-art">
+                    {vehicle.type === 'car' ? (
+                      <CarFront size={170} strokeWidth={0.8} />
+                    ) : (
+                      <Bike size={170} strokeWidth={0.8} />
+                    )}
+                    <span className="pill">Your {vehicle.type}</span>
+                  </div>
+                )}
                 <section className="panel">
                   <h2>Vehicle overview</h2>
                   {mileageSuccess && (
